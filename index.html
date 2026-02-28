@@ -1,0 +1,251 @@
+<!DOCTYPE html>  
+<html lang="zh-CN">  
+<head>  
+    <meta charset="UTF-8">  
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">  
+    <title>工行模拟器 - 完整功能版</title>  
+    <style>  
+        :root { --icbc-red: #E60012; --bg-gray: #F8F9FA; --text-main: #333; --text-sub: #999; --amount-out: #008080; --blue-link: #576b95; }  
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }  
+        body { background-color: #333; font-family: -apple-system, "SF Pro Text", sans-serif; display: flex; justify-content: center; }  
+  
+        .iphone-container { width: 100vw; max-width: 430px; height: 100vh; background: #fff; position: relative; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5); }  
+        .page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #fff; display: none; overflow-y: auto; z-index: 1; }  
+        .page.active { display: block; z-index: 5; }  
+  
+        .status-bar { height: 44px; display: flex; justify-content: flex-end; align-items: center; padding-right: 20px; font-size: 12px; gap: 5px; }  
+        .nav-bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; font-weight: 500; font-size: 17px; background: #fff; position: sticky; top: 0; z-index: 10; }  
+        .back-arrow { font-size: 24px; cursor: pointer; color: #666; width: 30px; }  
+  
+        /* 首页 (IMG_1731) */  
+        .home-card-box { margin: 15px; padding: 18px; border-radius: 12px; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,0.06); border: 0.5px solid #eee; position: relative; }  
+        .card-tag { position: absolute; top: 0; right: 0; background: #e06c3a; color: white; font-size: 10px; padding: 2px 8px; border-radius: 0 10px 0 10px; }  
+        .card-header { display: flex; align-items: center; gap: 12px; }  
+        .card-img { width: 45px; height: 28px; background: linear-gradient(135deg, #e60012, #c00); border-radius: 4px; }  
+        .home-grid { display: grid; grid-template-columns: repeat(4, 1fr); padding: 15px 5px; border-bottom: 8px solid var(--bg-gray); }  
+        .grid-item { text-align: center; font-size: 12px; margin-bottom: 18px; cursor: pointer; color: #333; }  
+        .grid-icon { width: 32px; height: 32px; margin: 0 auto 8px; border: 1px solid #f0f0f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; background: #fff; }  
+  
+        /* 列表页 (IMG_1732) */  
+        .list-account-header { display: flex; align-items: center; padding: 15px 16px; gap: 10px; }  
+        .bank-logo-sm { width: 28px; height: 20px; background: #004a92; border-radius: 2px; color: white; font-size: 10px; font-weight: bold; display: flex; align-items: center; justify-content: center; }  
+        .summary-bar { background: #fff9f3; padding: 10px 16px; display: flex; justify-content: space-between; font-size: 12px; color: #666; }  
+        .trans-item { display: flex; padding: 15px 16px; border-bottom: 1px solid #f5f5f5; cursor: pointer; }  
+        .t-date { width: 45px; font-size: 18px; font-weight: bold; flex-shrink: 0; }  
+        .t-date span { display: block; font-size: 10px; color: #999; font-weight: normal; }  
+        .t-main { flex: 1; padding: 0 10px; overflow: hidden; }  
+        .t-amt-box { text-align: right; flex-shrink: 0; }  
+        .amt-in { color: var(--icbc-red) !important; }   
+        .amt-out { color: var(--amount-out) !important; }   
+  
+        /* 详情页 (IMG_1733) */  
+        .detail-top { text-align: center; padding: 35px 0; border-bottom: 1px solid #f2f2f2; }  
+        .detail-row { display: flex; justify-content: space-between; padding: 14px 16px; font-size: 14px; }  
+        .d-label { color: #888; }  
+        .d-val { text-align: right; color: #333; flex: 1; padding-left: 20px; word-break: break-all; }  
+        .delete-bar { margin-top: 30px; padding: 20px 16px; border-top: 8px solid var(--bg-gray); }  
+        .btn-delete { width: 100%; padding: 14px; background: #fff; color: var(--icbc-red); border: 1px solid #eee; border-radius: 10px; font-size: 16px; font-weight: 500; cursor: pointer; }  
+  
+        /* 弹窗 */  
+        .modal { display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; align-items: flex-end; }  
+        .modal-box { background: white; width: 100%; padding: 20px; border-radius: 20px 20px 0 0; max-height: 90%; overflow-y: auto; }  
+        .input-group { margin-bottom: 12px; }  
+        .input-group label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; }  
+        .input-group input { width: 100%; padding: 12px; border: 1px solid #eee; border-radius: 8px; background: #f9f9f9; font-size: 14px; outline: none; }  
+        .btn-save { background: var(--icbc-red); color: white; border: none; width: 100%; padding: 15px; border-radius: 10px; font-size: 16px; font-weight: bold; margin-top: 10px; }  
+    </style>  
+</head>  
+<body>  
+  
+<div class="iphone-container">  
+      
+    <div id="page-home" class="page active">  
+        <div class="status-bar">📶 🔋</div>  
+        <div class="nav-bar"><span class="back-arrow">〈</span><span>账户详情</span><div style="font-size: 18px;">🎧 ···</div></div>  
+        <div class="home-card-box">  
+            <div class="card-tag">★ 默认账户</div>  
+            <div class="card-header"><div class="card-img"></div><div><div style="font-weight: 500;">苏州 借记卡(I类)</div><div style="font-size: 14px; margin-top: 4px;">6212****6009 <span style="color:var(--blue-link); font-size:12px;">查看</span></div></div></div>  
+            <div style="font-size: 12px; color: #999; margin-top: 20px;">柜面注册</div>  
+        </div>  
+        <div style="padding: 10px 16px 20px; border-bottom: 8px solid var(--bg-gray);">  
+            <div style="display: flex; justify-content: space-between; align-items: baseline;"><span style="font-size: 14px;">人民币余额</span><span style="font-size: 24px; font-weight: bold;" id="home-bal-val">0.00</span></div>  
+        </div>  
+        <div class="home-grid">  
+            <div class="grid-item" onclick="toPage('page-list')"><div class="grid-icon">📄</div>查询明细</div>  
+            <div class="grid-item" onclick="openAddModal()"><div class="grid-icon">🔄</div>手工记账</div>  
+            <div class="grid-item"><div class="grid-icon">➕</div>复制卡号</div>  
+            <div class="grid-item"><div class="grid-icon">🚫</div>账户挂失</div>  
+            <div class="grid-item"><div class="grid-icon">📍</div>开户网点</div>  
+            <div class="grid-item"><div class="grid-icon">🔐</div>密码管理</div>  
+            <div class="grid-item"><div class="grid-icon">✉️</div>工银信使</div>  
+            <div class="grid-item"><div class="grid-icon">📈</div>投资理财</div>  
+        </div>  
+    </div>  
+  
+    <div id="page-list" class="page">  
+        <div class="status-bar">📶 🔋</div>  
+        <div class="nav-bar"><span class="back-arrow" onclick="toPage('page-home')">〈</span><span>查询明细</span><span style="font-size: 14px; color: #666;">更多查询</span></div>  
+        <div class="list-account-header"><div class="bank-logo-sm">E</div><div style="font-size: 15px; font-weight: 500;">借记卡(I类) 尾号6009</div></div>  
+        <div style="padding-left: 54px; font-size: 12px; color: #999; margin-top: -10px; padding-bottom: 15px;">人民币余额: <span id="list-bal-top">0.00</span></div>  
+        <div class="summary-bar"><span>当页汇总笔数: <span id="bill-count">0</span></span><span>收 <span id="total-in" style="color:#e60012;">¥0.00</span> &nbsp; 支 <span id="total-out" style="color:#008080;">¥0.00</span></span></div>  
+        <div id="list-container"></div>  
+    </div>  
+  
+    <div id="page-detail" class="page">  
+        <div class="nav-bar"><span class="back-arrow" onclick="toPage('page-list')">〈</span><span>明细详情</span><span>📥</span></div>  
+        <div class="detail-top"><div id="det-amt" style="font-size: 34px; font-weight: bold;"></div><div id="det-bal-small" style="font-size: 13px; color: #999; margin-top: 5px;"></div></div>  
+        <div class="detail-row"><span class="d-label">交易时间</span><span class="d-val" id="det-time"></span></div>  
+        <div class="detail-row"><span class="d-label">交易场所</span><span class="d-val" id="det-place"></span></div>  
+        <div class="detail-row" style="border-top: 8px solid #f8f9fa; padding-top: 20px;"><span class="d-label">对方户名</span><span class="d-val" id="det-target"></span></div>  
+        <div class="detail-row"><span class="d-label">商家订单号</span><span class="d-val" id="det-order"></span></div>  
+          
+        <div class="delete-bar">  
+            <button class="btn-delete" id="btn-delete-confirm">删除此记录</button>  
+            <p style="text-align:center; font-size:12px; color:#bbb; margin-top:10px;">删除后无法恢复，余额将同步更新</p>  
+        </div>  
+    </div>  
+  
+    <div id="modal-add" class="modal">  
+        <div class="modal-box">  
+            <div style="text-align: right; color: #999;" onclick="closeModal()">取消</div>  
+            <h3 style="text-align:center; margin-bottom:15px;">手工记账</h3>  
+            <div class="input-group"><label>交易时间</label><input type="datetime-local" id="in-time"></div>  
+            <div class="input-group"><label>商家名称</label><input type="text" id="in-place"></div>  
+            <div class="input-group"><label>对方公司全称</label><input type="text" id="in-target"></div>  
+            <div class="input-group"><label>金额 (进账正数, 扣款负数)</label><input type="number" id="in-amt" step="0.01"></div>  
+            <div class="input-group"><label>交易后余额</label><input type="number" id="in-newbal" step="0.01"></div>  
+            <div class="input-group"><label>订单号</label><input type="text" id="in-order"></div>  
+            <button class="btn-save" onclick="saveBill()">保存记录</button>  
+        </div>  
+    </div>  
+  
+</div>  
+  
+<script>  
+    // 数据持久化  
+    let db = JSON.parse(localStorage.getItem('icbc_v7_db')) || {  
+        balance: 0.00,  
+        bills: []  
+    };  
+  
+    let currentDetailId = null; // 记录当前查看的账单ID，方便删除  
+  
+    function render() {  
+        // 自动计算最新余额（取时间最晚的一笔账单的余额）  
+        if (db.bills.length > 0) {  
+            db.bills.sort((a,b) => b.ts - a.ts);  
+            db.balance = db.bills[0].balAfter;  
+        } else {  
+            db.balance = 0.00;  
+        }  
+  
+        document.getElementById('home-bal-val').innerText = db.balance.toFixed(2);  
+        document.getElementById('list-bal-top').innerText = db.balance.toFixed(2);  
+          
+        const container = document.getElementById('list-container');  
+        container.innerHTML = '';  
+        let totalOut = 0; let totalIn = 0;  
+  
+        db.bills.forEach(b => {  
+            if(b.amt < 0) totalOut += Math.abs(b.amt); else totalIn += b.amt;  
+            const isNegative = b.amt < 0;  
+            const amtClass = isNegative ? 'amt-out' : 'amt-in';  
+            const displayAmt = isNegative ? b.amt.toFixed(2) : '+' + b.amt.toFixed(2);  
+              
+            const item = document.createElement('div');  
+            item.className = 'trans-item';  
+            item.onclick = () => showDetail(b);  
+            item.innerHTML = `  
+                <div class="t-date">${b.day}<span>${b.weekday}</span></div>  
+                <div class="t-main">  
+                    <div style="font-size:15px; margin-bottom:4px;">${isNegative ? '消费' : '入账'}</div>  
+                    <div style="font-size:12px; color:#666; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${b.place}</div>  
+                    <div style="font-size:11px; color:#bbb; margin-top:5px;">工银借记卡6009 ${b.time.split(' ')[1]}</div>  
+                </div>  
+                <div class="t-amt-box">  
+                    <div class="t-amt ${amtClass}">${displayAmt}</div>  
+                    <div style="font-size:11px; color:#999; margin-top:4px;">余额:${b.balAfter.toFixed(2)}</div>  
+                </div>  
+            `;  
+            container.appendChild(item);  
+        });  
+  
+        document.getElementById('bill-count').innerText = db.bills.length;  
+        document.getElementById('total-in').innerText = '¥' + totalIn.toFixed(2);  
+        document.getElementById('total-out').innerText = '¥' + totalOut.toFixed(2);  
+        localStorage.setItem('icbc_v7_db', JSON.stringify(db));  
+    }  
+  
+    function toPage(id) {  
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));  
+        document.getElementById(id).classList.add('active');  
+    }  
+  
+    function showDetail(b) {  
+        currentDetailId = b.id;  
+        const isNegative = b.amt < 0;  
+        const detAmt = document.getElementById('det-amt');  
+        detAmt.innerText = isNegative ? b.amt.toFixed(2) : '+' + b.amt.toFixed(2);  
+        detAmt.className = isNegative ? 'amt-out' : 'amt-in';  
+  
+        document.getElementById('det-bal-small').innerText = "余额: " + b.balAfter.toFixed(2);  
+        document.getElementById('det-time').innerText = b.time;  
+        document.getElementById('det-place').innerText = b.place;  
+        document.getElementById('det-target').innerText = b.target;  
+        document.getElementById('det-order').innerText = b.order;  
+          
+        // 绑定删除事件  
+        document.getElementById('btn-delete-confirm').onclick = () => deleteRecord(b.id);  
+          
+        toPage('page-detail');  
+    }  
+  
+    // 删除逻辑  
+    function deleteRecord(id) {  
+        if(confirm('确定要删除这笔记录吗？')) {  
+            db.bills = db.bills.filter(item => item.id !== id);  
+            render();  
+            toPage('page-list');  
+        }  
+    }  
+  
+    function openAddModal() {  
+        const now = new Date();  
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());  
+        document.getElementById('in-time').value = now.toISOString().slice(0,16);  
+        document.getElementById('modal-add').style.display = 'flex';  
+    }  
+  
+    function closeModal() { document.getElementById('modal-add').style.display = 'none'; }  
+  
+    function saveBill() {  
+        const amt = parseFloat(document.getElementById('in-amt').value);  
+        const newBal = parseFloat(document.getElementById('in-newbal').value);  
+        const timeVal = document.getElementById('in-time').value;  
+          
+        if(!isNaN(amt) && timeVal) {  
+            const dateObj = new Date(timeVal);  
+            const newRecord = {  
+                id: Date.now(),  
+                ts: dateObj.getTime(),  
+                place: document.getElementById('in-place').value || '未知商家',  
+                target: document.getElementById('in-target').value || '未知公司',  
+                order: document.getElementById('in-order').value || 'D' + Date.now(),  
+                amt: amt,  
+                balAfter: newBal,  
+                time: timeVal.replace('T', ' '),  
+                day: dateObj.getDate().toString().padStart(2,'0'),  
+                weekday: ['周日','周一','周二','周三','周四','周五','周六'][dateObj.getDay()]  
+            };  
+            db.bills.push(newRecord);  
+            render();  
+            closeModal();  
+            toPage('page-list');  
+        }  
+    }  
+  
+    render();  
+</script>  
+  
+</body>  
+</html>  
